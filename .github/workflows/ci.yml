@@ -35,23 +35,9 @@ jobs:
       - name: Run unit tests
         run: swift test
 
-      # CoreSimulator loads the simulator runtimes in the background after boot. If xcodebuild runs
-      # first, it sees no iOS Simulator destination and fails with "Unable to find a destination"
-      # (seen intermittently on the Xcode 16.0 leg). Wait until the iOS runtime is listed.
-      - name: Wait for the iOS simulator runtime
-        run: |
-          for attempt in $(seq 1 30); do
-            if xcrun simctl list runtimes available | grep -q '^iOS '; then
-              xcrun simctl list runtimes available
-              exit 0
-            fi
-            echo "No iOS simulator runtime yet (attempt ${attempt}/30), waiting 10s"
-            sleep 10
-          done
-          xcrun simctl list runtimes
-          echo "::error::No iOS simulator runtime available for Xcode ${{ matrix.xcode }}"
-          exit 1
-
-      # Compile check against the real iOS target so UIKit/AuthenticationServices paths stay green.
+      # Compile check against the iOS Simulator SDK so the UIKit/AuthenticationServices paths stay green.
+      # SwiftPM needs only the SDK, not a simulator runtime. xcodebuild's 'generic/platform=iOS Simulator'
+      # destination needs the runtime matching the Xcode SDK, and the macos-15 image no longer ships
+      # iOS 18.0 for Xcode 16.0 ("iOS 18.0 is not installed").
       - name: Build for iOS Simulator
-        run: xcodebuild build -scheme DfnsSdk -destination 'generic/platform=iOS Simulator'
+        run: swift build --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" --triple arm64-apple-ios15.0-simulator
