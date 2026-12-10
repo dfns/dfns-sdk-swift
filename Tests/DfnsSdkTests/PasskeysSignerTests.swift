@@ -123,6 +123,12 @@ final class PasskeysSignerTests: XCTestCase {
         XCTAssertEqual(try PasskeysSigner.allowedCredentialIds(challenge), [Data("hello".utf8)])
     }
 
+    func testUserVerificationPreferenceFollowsTheChallenge() {
+        XCTAssertEqual(Passkey.userVerificationPreference("required"), .required)
+        XCTAssertEqual(Passkey.userVerificationPreference("preferred"), .preferred)
+        XCTAssertEqual(Passkey.userVerificationPreference("discouraged"), .discouraged)
+    }
+
     private func makeChallenge(
         webauthn: [DfnsApi.PublicKeyCredentialDescriptor],
         key: [DfnsApi.PublicKeyCredentialDescriptor]

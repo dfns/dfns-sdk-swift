@@ -50,6 +50,7 @@ public final class PasskeysSigner: Sendable {
 
         return try await withCheckedThrowingContinuation { continuation in
             passkey.register(self.relyingParty.id, challenge: challengeBase64url, displayName: displayName, userId: userId, securityKey: false,
+                             userVerification: challenge.authenticatorSelection.userVerification,
                              resolve: { authResult in
                                  do {
                                      guard let attestationData = try self.extractFromAuthResultValue(authResult, path: ["response", "rawAttestationObject"]),
@@ -84,7 +85,7 @@ public final class PasskeysSigner: Sendable {
         let allowedCredentials = try PasskeysSigner.allowedCredentialIds(challenge)
 
         return try await withCheckedThrowingContinuation { continuation in
-            passkey.authenticate(self.relyingParty.id, challenge: challengeBase64url, securityKey: false, allowedCredentials: allowedCredentials, resolve: { authResult in
+            passkey.authenticate(self.relyingParty.id, challenge: challengeBase64url, securityKey: false, allowedCredentials: allowedCredentials, userVerification: challenge.userVerification, resolve: { authResult in
                 do {
                     guard let clientData = try self.extractFromAuthResultValue(authResult, path: ["response", "rawClientDataJSON"]),
                           let credId = try self.extractFromAuthResultValue(authResult, path: ["credentialID"]),

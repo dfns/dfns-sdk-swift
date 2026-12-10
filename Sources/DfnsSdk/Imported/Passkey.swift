@@ -15,8 +15,8 @@ class Passkey: NSObject {
     super.init()
   }
 
-  @objc(register:withChallenge:withDisplayName:withUserId:withSecurityKey:withResolver:withRejecter:)
-  func register(_ identifier: String, challenge: String, displayName: String, userId: String, securityKey: Bool, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) -> Void {
+  @objc(register:withChallenge:withDisplayName:withUserId:withSecurityKey:withUserVerification:withResolver:withRejecter:)
+  func register(_ identifier: String, challenge: String, displayName: String, userId: String, securityKey: Bool, userVerification: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) -> Void {
     // Convert challenge and userId to correct type
     guard let challengeData: Data = Data(base64Encoded: challenge) else {
       reject(PassKeyError.invalidChallenge.rawValue, PassKeyError.invalidChallenge.rawValue, nil);
@@ -34,11 +34,13 @@ class Passkey: NSObject {
         let securityKeyProvider = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: identifier);
         let authRequest = securityKeyProvider.createCredentialRegistrationRequest(challenge: challengeData, displayName: displayName, name: displayName, userID: userIdData)
         authRequest.credentialParameters = [ ASAuthorizationPublicKeyCredentialParameters(algorithm: ASCOSEAlgorithmIdentifier.ES256) ];
+        authRequest.userVerificationPreference = Passkey.userVerificationPreference(userVerification);
         authController = ASAuthorizationController(authorizationRequests: [authRequest]);
       } else {
         // Create a new registration request without security key
         let platformProvider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: identifier);
         let authRequest = platformProvider.createCredentialRegistrationRequest(challenge: challengeData, name: displayName, userID: userIdData);
+        authRequest.userVerificationPreference = Passkey.userVerificationPreference(userVerification);
         authController = ASAuthorizationController(authorizationRequests: [authRequest]);
       }
 
@@ -80,8 +82,8 @@ class Passkey: NSObject {
     }
   }
 
-  @objc(authenticate:withChallenge:withSecurityKey:withAllowedCredentials:withResolver:withRejecter:)
-  func authenticate(_ identifier: String, challenge: String, securityKey: Bool, allowedCredentials: [Data], resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) -> Void {
+  @objc(authenticate:withChallenge:withSecurityKey:withAllowedCredentials:withUserVerification:withResolver:withRejecter:)
+  func authenticate(_ identifier: String, challenge: String, securityKey: Bool, allowedCredentials: [Data], userVerification: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) -> Void {
 
     // Convert challenge to correct type
     guard let challengeData: Data = Data(base64Encoded: challenge) else {
@@ -98,6 +100,7 @@ class Passkey: NSObject {
         // Create a new assertion request with security key
         let securityKeyProvider = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: identifier);
         let authRequest = securityKeyProvider.createCredentialAssertionRequest(challenge: challengeData);
+        authRequest.userVerificationPreference = Passkey.userVerificationPreference(userVerification);
         // Restrict the assertion to the credentials allowed by the challenge (DFNS addition)
         authRequest.allowedCredentials = allowedCredentials.map {
           ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor(credentialID: $0, transports: ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor.Transport.allSupported)
@@ -107,6 +110,7 @@ class Passkey: NSObject {
         // Create a new assertion request without security key
         let platformProvider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: identifier);
         let authRequest = platformProvider.createCredentialAssertionRequest(challenge: challengeData);
+        authRequest.userVerificationPreference = Passkey.userVerificationPreference(userVerification);
         // Restrict the assertion to the credentials allowed by the challenge (DFNS addition)
         authRequest.allowedCredentials = allowedCredentials.map {
           ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0)
@@ -151,6 +155,12 @@ class Passkey: NSObject {
       // If Passkeys are not supported throw an error
       reject(PassKeyError.notSupported.rawValue, PassKeyError.notSupported.rawValue, nil);
     }
+  }
+
+  // DFNS addition: the challenge's WebAuthn userVerification ("required", "preferred", "discouraged").
+  // Without it iOS uses "preferred", and some providers then skip user verification.
+  nonisolated static func userVerificationPreference(_ value: String) -> ASAuthorizationPublicKeyCredentialUserVerificationPreference {
+    ASAuthorizationPublicKeyCredentialUserVerificationPreference(rawValue: value)
   }
 
   // Handles ASAuthorization error codes
